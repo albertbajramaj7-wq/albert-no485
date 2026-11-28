@@ -873,7 +873,13 @@
       const actualCell = el('td'); actualCell.append(input);
       const status = el('td', p.status || ''); if (p.status === 'Över budget') status.className = 'negative'; else if (p.status === 'Inom budget') status.className = 'positive';
       const sh = v => v === undefined ? '–' : krd(shown(w, p.key, v));
-      tr.append(el('th', p.name), el('td', p.basis || ''), el('td', sh(p.budget)), el('td', sh(p.in)), el('td', sh(p.available)), actualCell, el('td', sh(p.out)), status);
+      let outCell = el('td', sh(p.out));
+      if (p.oneOff) {
+        tr.classList.add('budget-oneoff');
+        outCell = el('td', Math.abs(p.out || 0) < 0.005 ? '–' : sh(p.out) + (p.out > 0 ? ' till fritt saldo' : ''));
+        if (p.status === 'Inom budget' && p.out > 0.005) status.textContent = 'Inom budget, resten till fritt saldo';
+      }
+      tr.append(el('th', p.name), el('td', p.basis || ''), el('td', sh(p.budget)), el('td', sh(p.in)), el('td', sh(p.available)), actualCell, outCell, status);
       body.append(tr);
     });
     if (w?.computed) {
@@ -884,8 +890,44 @@
     table.append(body);
     $('bud-fill-fortnox').hidden = !Object.keys(sug).length;
     $('bud-print').disabled = false;
-    renderTransfers(w); renderBuffer(w);
+    renderOneOffs(w); renderTransfers(w); renderBuffer(w);
     renderBudgetYear(); renderBudgetSettings(); renderFortnox(); renderMonthPicker();
+  }
+
+  // Engångskostnader: gäller bara vald vecka. Varje kostnad blir en egen rad i tabellen.
+  const oneOffList = w => (w?.oneOffs || []).map(o => ({ id: o.id, name: o.name, amount: o.amount, vat: o.vat }));
+  function renderOneOffs(w) {
+    const root = $('bud-oneoffs'); root.replaceChildren(); root.hidden = !budget;
+    if (root.hidden) return;
+    root.append(el('h3', 'Engångskostnader den här veckan'), el('p', 'Kostnader som bara gäller ' + weekLabel(budWeek).split(' · ')[0].toLowerCase() + ', till exempel en reparation, ett inköp av utrustning eller en avgift. De dras från veckans resultat och syns som egna rader i tabellen. Fyll i Faktiskt använt i tabellen när du vet vad det blev.', 'muted'));
+    const list = oneOffList(w);
+    list.forEach((o, i) => {
+      const row = el('div', undefined, 'transfer-row');
+      row.append(el('span', o.name + ' · moms ' + Math.round(o.vat * 100) + ' %'), el('strong', krd(o.amount)));
+      const del = el('button', 'Ta bort', 'text-button'); del.type = 'button';
+      del.addEventListener('click', () => {
+        if (del.dataset.confirm !== '1') { del.dataset.confirm = '1'; del.textContent = 'Tryck igen för att ta bort'; return; }
+        const next = oneOffList(w); next.splice(i, 1); saveBudgetWeek({ oneOffs: next }, o.name + ' är borttagen.');
+      });
+      row.append(del); root.append(row);
+    });
+    if (list.length >= 20) return;
+    const form = el('div', undefined, 'transfer-form oneoff-form');
+    const name = el('input'); name.maxLength = 80; name.placeholder = 'T.ex. ny pizzaspade'; name.setAttribute('aria-label', 'Vad gäller kostnaden');
+    const amount = el('input'); amount.inputMode = 'decimal'; amount.setAttribute('aria-label', 'Belopp inklusive moms');
+    const vat = el('select'); vat.setAttribute('aria-label', 'Moms');
+    [[0.25, '25 %'], [0.12, '12 %'], [0.06, '6 %'], [0, 'Ingen moms']].forEach(([v, t]) => { const op = el('option', t); op.value = String(v); vat.append(op); });
+    const add = el('button', 'Lägg till', 'admin-primary'); add.type = 'button';
+    add.addEventListener('click', () => {
+      const n = parseNum(amount.value), nm = name.value.trim();
+      if (nm.length < 2) { note('Skriv vad engångskostnaden gäller.'); name.focus(); return; }
+      if (!n || Number.isNaN(n) || n <= 0) { note('Ange ett belopp större än 0.'); amount.focus(); return; }
+      const id = (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)).slice(-12);
+      saveBudgetWeek({ oneOffs: [...list, { id, name: nm, amount: n, vat: Number(vat.value) }] }, nm + ' är tillagd som engångskostnad.');
+    });
+    const lab = (t, c) => { const d = el('div'); d.append(el('label', t), c); return d; };
+    form.append(lab('Vad gäller det?', name), lab('Belopp inkl moms (kr)', amount), lab('Moms', vat), add);
+    root.append(form);
   }
 
   // Omfördela överskott: från en post med pengar kvar till en annan post eller till fritt saldo.
@@ -1247,8 +1289,8 @@
     const wNow = budgetPreview();
     document.querySelectorAll('.budget-actual').forEach(i => { const n = parseNum(i.value); if (Number.isNaN(n)) bad = true; else if (n !== null) actuals[i.dataset.key] = budVatMode() === 'ex' ? Math.round(n * (1 + postRate(wNow, i.dataset.key)) * 100) / 100 : n; });
     if (bad) { note('Kontrollera beloppen under Faktiskt använt.'); return; }
-    const transfers = o.transfers || transferList(budgetPreview()), bufferUses = o.bufferUses || bufferUseList(budgetPreview());
-    const r = await adminCall('budget', { action: 'save_week', week: { weekStart: budWeek, kind: $('bud-kind').value, note: $('bud-note').value, ...nums, actuals, transfers, bufferUses } }, message || weekLabel(budWeek) + ' är sparad.');
+    const transfers = o.transfers || transferList(budgetPreview()), bufferUses = o.bufferUses || bufferUseList(budgetPreview()), oneOffs = o.oneOffs || oneOffList(budgetPreview());
+    const r = await adminCall('budget', { action: 'save_week', week: { weekStart: budWeek, kind: $('bud-kind').value, note: $('bud-note').value, ...nums, actuals, transfers, bufferUses, oneOffs } }, message || weekLabel(budWeek) + ' är sparad.');
     if (r) { budget = r; renderBudget(); }
   }
   $('bud-save').addEventListener('click', saveBudgetWeek);

@@ -746,3 +746,8 @@
 .admin-app .voucher-tag{display:block;color:var(--at-grey);font-size:12px;margin-top:2px}
 .admin-app .voucher-link{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:6px}
 .admin-app .transfer-row span .text-button{margin-left:8px}
+/* Engångskostnader */
+.admin-app .budget-oneoffs{margin:0 0 20px;padding-bottom:18px;border-bottom:1px solid var(--at-line)}
+.admin-app .budget-oneoffs h3{font:600 15px/1.3 var(--at-sans);margin:0 0 4px}
+.admin-app .oneoff-form{grid-template-columns:2fr 1fr 0.8fr auto}
+.admin-app .budget-table tr.budget-oneoff th{font-style:italic}

@@ -73,6 +73,22 @@ export function normalizeTransfers(list) {
   });
 }
 
+/** Engångskostnader för en vecka: [{ id, name, amount (inkl moms), vat (0, 0.06, 0.12 eller 0.25) }]. */
+export function normalizeOneOffs(list) {
+  if (list === null || list === undefined) return [];
+  if (!Array.isArray(list) || list.length > 20) throw new BudgetError('Högst 20 engångskostnader per vecka.');
+  const ids = new Set();
+  return list.map(o => {
+    const id = String(o?.id || ''), name = text(o?.name, 80), vat = Number(o?.vat ?? 0.25);
+    if (!/^[a-z0-9]{1,12}$/.test(id) || ids.has(id)) throw new BudgetError('Ogiltig engångskostnad.');
+    ids.add(id);
+    if (name.length < 2) throw new BudgetError('Skriv vad engångskostnaden gäller.');
+    if (![0, 0.06, 0.12, 0.25].includes(vat)) throw new BudgetError('Ogiltig moms på engångskostnaden.');
+    const amt = num(o?.amount, 0.01, 100000000, 'Engångskostnaden måste vara större än 0.');
+    return { id, name, amount: Math.round(amt * 100) / 100, vat };
+  });
+}
+
 /** Koppling till ett verifikat i Fortnox: { series, number, year, date, text, total }. */
 export function normalizeVoucherRef(v) {
   if (v === null || v === undefined) return null;
@@ -147,7 +163,8 @@ export function normalizeWeek(w, settings) {
   const day = new Date(w.weekStart + 'T12:00:00Z');
   if (Number.isNaN(day.getTime()) || day.getUTCDay() !== 1) throw new BudgetError('Veckan ska börja på en måndag.');
   const amount = (v, label) => num(v, 0, 100000000, 'Ogiltigt belopp: ' + label + '.', { nullable: true });
-  const keys = new Set(['goods', 'fuel', 'staff', 'other', 'card', ...settings.fixed.map(f => f.key)]);
+  const oneOffs = normalizeOneOffs(w.oneOffs);
+  const keys = new Set(['goods', 'fuel', 'staff', 'other', 'card', ...settings.fixed.map(f => f.key), ...oneOffs.map(o => 'once_' + o.id)]);
   const actuals = {};
   for (const [k, v] of Object.entries(w.actuals && typeof w.actuals === 'object' ? w.actuals : {})) {
     if (!keys.has(k)) continue;
@@ -162,6 +179,7 @@ export function normalizeWeek(w, settings) {
     cardAmount: amount(w.cardAmount, 'kortbelopp'),
     cardCount: w.cardCount === null || w.cardCount === undefined || w.cardCount === '' ? null : Math.round(num(w.cardCount, 0, 1000000, 'Ogiltigt antal kortköp.')),
     tips: amount(w.tips, 'dricks'),
+    oneOffs,
     transfers: normalizeTransfers(w.transfers),
     bufferUses: normalizeBufferUses(w.bufferUses, w.weekStart),
     note: text(w.note, 300),
@@ -236,11 +254,16 @@ export function computeBudget(settingsInput, weeksInput, received = {}) {
     for (const f of fixed) posts.push({ key: f.key, name: f.name, basis: f.missing ? 'Belopp saknas' : 'Månadsbelopp', ex: f.weeklyEx ?? 0, vat: f.missing ? 0 : f.weekly - f.weeklyEx, budget: f.weekly ?? 0, missing: f.missing });
     const feeEx = cardAmount * cardRate + cardCount * cardFee;
     posts.push({ key: 'card', name: 'Kortavgift, uppskattad', basis: 'Kortmix', ex: feeEx, vat: feeEx * s.cardFeeVat, budget: feeEx * (1 + s.cardFeeVat) });
+    // Engångskostnader gäller bara den här veckan. Pengar kvar förs inte vidare som en egen post utan går till fritt saldo.
+    for (const o of w.oneOffs || []) {
+      const ex = o.amount / (1 + o.vat);
+      posts.push({ key: 'once_' + o.id, name: o.name, basis: 'Engångskostnad', ex, vat: o.amount - ex, budget: o.amount, oneOff: true });
+    }
     const example = w.kind === 'example';
     let used = 0;
     for (const p of posts) {
       p.actual = w.actuals?.[p.key] ?? null;
-      p.in = example ? 0 : carry[p.key] || 0;
+      p.in = example || p.oneOff ? 0 : carry[p.key] || 0;
       p.available = p.in + p.budget;
       if (p.actual === null) { p.out = p.in; p.status = 'Utfall saknas'; used += p.budget; }
       else { p.out = p.available - p.actual; p.status = p.out >= 0 ? 'Inom budget' : 'Över budget'; used += p.actual; }
@@ -277,6 +300,7 @@ export function computeBudget(settingsInput, weeksInput, received = {}) {
       bufferUses.push({ date: u.date, to: u.to, note: u.note, voucher: u.voucher || null, amount: r2(amount), requested: u.amount });
     }
     if (!example) bufferPot = pot;
+    for (const p of posts) if (p.oneOff) delete carry[p.key];
     // Dricks är inte restaurangens pengar: den kommer in (oftast via kort) och ska betalas ut till personalen.
     // Den sätts undan och påverkar varken budgeten eller saldot.
     const tips = w.tips ?? 0;
