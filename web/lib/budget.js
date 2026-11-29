@@ -320,6 +320,9 @@ export function computeBudget(settingsInput, weeksInput, received = {}) {
       bufferIn: r2(bufferIn), bufferUsed: r2(bufferUsed), bufferOut: r2(example ? bufferIn : pot), bufferUses, vatReserve: r2(salesVat), tips: r2(tips),
       purchaseVat: r2(posts.reduce((n, p) => n + (p.key === 'staff' ? 0 : p.vat), 0)),
       reserve: r2(reserve), left: r2(left), plusMinus: r2(plusMinus),
+      // result: veckans resultat där bufferten räknas som sparande, inte kostnad.
+      // change: hur mycket saldot ändras (plus/minus efter att uttag ur bufferten räknats tillbaka).
+      result: r2(plusMinus + buffer), change: r2(plusMinus + (example ? 0 : bufferUsed)),
       goodsPct: goodsActual === undefined || !revEx ? null : r2(goodsActual / (1 + s.purchaseVat.goods) / revEx * 100),
       balanceOut: r2(balanceOut), free: r2(balanceOut - positivePots(carry)),
     };
