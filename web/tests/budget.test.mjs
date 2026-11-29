@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup } from './helpers.mjs';
-import { computeBudget, isoWeek, normalizeTransfers, normalizeBufferUses } from '../lib/budget.js';
+import { computeBudget, isoWeek, normalizeTransfers, normalizeBufferUses, normalizeOneOffs } from '../lib/budget.js';
 
 // Påhittade siffror – inga riktiga belopp i koden.
 const settings = {
@@ -168,4 +168,39 @@ test('uttag ur bufferten sparas med veckan', async () => {
   const w = r.body.weeks.find(x => x.weekStart === '2026-11-16');
   assert.deepEqual(w.bufferUses.map(x => [x.date, x.to, x.amount, x.note]), [['2026-11-18', 'free', 100, 'Service av ugn']]);
   assert.equal((await t.call('POST', '/api/admin/budget', { action: 'save_week', week: { weekStart: '2026-11-16', revenue: 30000, bufferUses: [{ date: '2026-11-18', to: 'free', amount: 100, note: '' }] } }, { token: owner })).status, 400);
+});
+
+test('engångskostnader gäller bara sin vecka och dras från resultatet', () => {
+  const p = (w, k) => w.posts.find(x => x.key === k);
+  const w1 = (oneOffs, actuals = {}) => ({ weekStart: '2026-11-02', revenue: 30000, actuals, oneOffs });
+  const w2 = { weekStart: '2026-11-09', revenue: 30000, actuals: {} };
+  const base = computeBudget(settings, [w1([]), w2]).weeks;
+  const once = [{ id: 'a1', name: 'Ny pizzaspade', amount: 1250, vat: 0.25 }];
+  const planned = computeBudget(settings, [w1(once), w2]).weeks;
+  const row = p(planned[0], 'once_a1');
+  assert.equal(row.name, 'Ny pizzaspade'); assert.equal(row.budget, 1250); assert.equal(row.ex, 1000); assert.equal(row.in, 0);
+  assert.equal(Math.round((base[0].plusMinus - planned[0].plusMinus) * 100) / 100, 1250);
+  assert.equal(p(planned[1], 'once_a1'), undefined, 'syns inte nästa vecka');
+  // Billigare än tänkt: resten går till fritt saldo, inte till en pott nästa vecka
+  const cheaper = computeBudget(settings, [w1(once, { once_a1: 1000 }), w2]).weeks;
+  assert.equal(p(cheaper[0], 'once_a1').out, 250);
+  assert.equal(Math.round((cheaper[0].free - planned[0].free) * 100) / 100, 250);
+  assert.equal(cheaper[1].posts.some(x => x.key === 'once_a1'), false);
+  // Dyrare: kan täckas med bufferten
+  const dearer = computeBudget(settings, [w1(once, { once_a1: 1400 }), w2]).weeks[0];
+  assert.equal(p(dearer, 'once_a1').out, -150);
+  const covered = computeBudget(settings, [{ ...w1(once, { once_a1: 1400 }), bufferUses: [{ date: '2026-11-03', to: 'once_a1', amount: 150, note: 'Dyrare spade' }] }]).weeks[0];
+  assert.equal(p(covered, 'once_a1').out, 0);
+  assert.throws(() => normalizeOneOffs([{ id: 'a1', name: '', amount: 5 }]));
+  assert.throws(() => normalizeOneOffs([{ id: 'a1', name: 'Test', amount: 5, vat: 0.2 }]));
+  assert.throws(() => normalizeOneOffs([{ id: 'a1', name: 'Test', amount: 5 }, { id: 'a1', name: 'Test 2', amount: 5 }]));
+});
+
+test('engångskostnader sparas med veckan', async () => {
+  const r = await t.call('POST', '/api/admin/budget', { action: 'save_week', week: { weekStart: '2026-11-23', revenue: 30000, oneOffs: [{ id: 'x1', name: 'Service av ugn', amount: 2500, vat: 0.25 }], actuals: { once_x1: 2400 } } }, { token: owner });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const w = r.body.weeks.find(x => x.weekStart === '2026-11-23');
+  assert.deepEqual(w.oneOffs, [{ id: 'x1', name: 'Service av ugn', amount: 2500, vat: 0.25 }]);
+  assert.equal(w.posts.find(x => x.key === 'once_x1').actual, 2400);
+  assert.equal((await t.call('POST', '/api/admin/budget', { action: 'save_week', week: { weekStart: '2026-11-23', revenue: 30000, oneOffs: [{ id: 'x1', name: 'Fel', amount: 5, vat: 0.3 }] } }, { token: owner })).status, 400);
 });
