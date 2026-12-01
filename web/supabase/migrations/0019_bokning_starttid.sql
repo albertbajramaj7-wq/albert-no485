@@ -4,13 +4,13 @@
 -- Med löpande kö (Minuter per pizza > 0):
 --  * Tiden kunden väljer är när vi börjar baka. 4 pizzor × 2,5 min = klart 10 min senare.
 --  * Kunden ska vara på plats "Ankomst" minuter före första pizzan (kunden väljer pizza på plats).
---  * Mellan bokningar lämnas andrum (booking_gap_min, standard 5 min). Drop-in påverkas inte.
+--  * Mellan bokningar lämnas andrum (booking_gap_min, standard 0 min = så tätt som möjligt). Drop-in påverkas inte.
 --  * Ingen spärr på 8 pizzor (högst 100 som skydd mot felskrivning).
 -- Bokningar sparas som förut (ready_min = när sista pizzan är klar). Tidsluckor fungerar som förut.
 -- Inget tas bort.
 -- =====================================================================
 
-alter table settings add column if not exists booking_gap_min int not null default 5 check (booking_gap_min between 0 and 60);
+alter table settings add column if not exists booking_gap_min int not null default 0 check (booking_gap_min between 0 and 60);
 
 -- Högsta antal pizzor per bokning: fritt (100) med löpande kö, annars inställningen som förut.
 create or replace function _count_max(s settings) returns int
