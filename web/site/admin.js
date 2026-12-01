@@ -116,7 +116,8 @@
     if (open) document.querySelector('#admin-tabs [aria-current="page"]')?.focus({ preventScroll: true });
   }
   function switchView(value) {
-    if (!['day', 'phone', 'stock', 'purchase', 'tasks', 'history', 'bank', 'economy', 'ai', 'budget', 'stats', 'menu', 'staff', 'config'].includes(value) || (['bank', 'economy', 'ai', 'budget', 'stats', 'menu', 'staff', 'config'].includes(value) && !isAdmin())) value = 'day';
+    // Lager och Inköp är dolda (koden och datan finns kvar).
+    if (!['day', 'phone', 'tasks', 'history', 'bank', 'economy', 'ai', 'budget', 'stats', 'menu', 'staff', 'config'].includes(value) || (['bank', 'economy', 'ai', 'budget', 'stats', 'menu', 'staff', 'config'].includes(value) && !isAdmin())) value = 'day';
     view = value; document.body.dataset.view = value;
     document.querySelectorAll('[data-panel]').forEach(panel => panel.hidden = panel.dataset.panel !== value);
     document.querySelectorAll('[data-view]').forEach(b => { if (b.dataset.view === value) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
