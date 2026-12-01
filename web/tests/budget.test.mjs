@@ -204,3 +204,11 @@ test('engångskostnader sparas med veckan', async () => {
   assert.equal(w.posts.find(x => x.key === 'once_x1').actual, 2400);
   assert.equal((await t.call('POST', '/api/admin/budget', { action: 'save_week', week: { weekStart: '2026-11-23', revenue: 30000, oneOffs: [{ id: 'x1', name: 'Fel', amount: 5, vat: 0.3 }] } }, { token: owner })).status, 400);
 });
+
+test('resultat räknar bufferten som sparande och plus/minus räknar tillbaka uttag', () => {
+  const w = computeBudget(settings, [{ weekStart: '2026-11-02', revenue: 30000, actuals: {}, oneOffs: [{ id: 'j1', name: 'Julpynt', amount: 1000, vat: 0.25 }], bufferUses: [{ date: '2026-11-03', to: 'free', amount: 1000, note: 'Julpynt' }] }]).weeks[0];
+  const r = n => Math.round(n * 100) / 100;
+  assert.equal(w.result, r(w.plusMinus + w.buffer));
+  assert.equal(w.change, r(w.plusMinus + w.bufferUsed));
+  assert.equal(w.change, r(w.balanceOut - w.balanceIn));
+});

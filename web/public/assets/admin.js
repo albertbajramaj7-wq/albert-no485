@@ -116,7 +116,8 @@
     if (open) document.querySelector('#admin-tabs [aria-current="page"]')?.focus({ preventScroll: true });
   }
   function switchView(value) {
-    if (!['day', 'phone', 'stock', 'purchase', 'tasks', 'history', 'bank', 'economy', 'ai', 'budget', 'stats', 'menu', 'staff', 'config'].includes(value) || (['bank', 'economy', 'ai', 'budget', 'stats', 'menu', 'staff', 'config'].includes(value) && !isAdmin())) value = 'day';
+    // Lager och Inköp är dolda (koden och datan finns kvar).
+    if (!['day', 'phone', 'tasks', 'history', 'bank', 'economy', 'ai', 'budget', 'stats', 'menu', 'staff', 'config'].includes(value) || (['bank', 'economy', 'ai', 'budget', 'stats', 'menu', 'staff', 'config'].includes(value) && !isAdmin())) value = 'day';
     view = value; document.body.dataset.view = value;
     document.querySelectorAll('[data-panel]').forEach(panel => panel.hidden = panel.dataset.panel !== value);
     document.querySelectorAll('[data-view]').forEach(b => { if (b.dataset.view === value) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
@@ -489,7 +490,7 @@
   }
   async function loadPhone() {
     if (!data) return;
-    phFill($('ph-count'), data.limits.maxCount, ['pizza', 'pizzor'], 2);
+    phFill($('ph-count'), phAvail?.queue ? Math.max(40, data.limits.maxCount) : data.limits.maxCount, ['pizza', 'pizzor'], 2);
     phFill($('ph-guests'), Math.min(data.limits.maxGuests, 40), ['gäst', 'gäster'], 2);
     $('ph-guests-wrap').hidden = phMode === 'away';
     document.querySelectorAll('[data-ph-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.phMode === phMode)));
@@ -513,11 +514,11 @@
       root.append(el('h3', title, 'ph-group'));
       const grid = el('div', undefined, 'ph-grid');
       rows.forEach(slot => {
-        const here = live.filter(b => b.ready_min === slot.minute), pizzas = here.reduce((n, b) => n + b.count, 0);
+        const here = live.filter(b => b.ready_min === (slot.ready ?? slot.minute)), pizzas = here.reduce((n, b) => n + b.count, 0);
         const b = el('button', undefined, 'ph-slot' + (slot.bookable ? '' : ' full')); b.type = 'button'; b.disabled = !slot.bookable;
         b.setAttribute('aria-pressed', String(phSlot?.time === slot.time));
         const nowMin = (() => { const p = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':'); return Number(p[0]) * 60 + Number(p[1]); })();
-        const why = slot.bookable ? slot.remaining + ' pizzor kvar' : data.day.date === today() && slot.minute - data.limits.arrival < nowMin ? 'Passerad' : slot.remaining < Number($('ph-count').value) ? 'Fullt' : phMode === 'here' && slot.seats < Number($('ph-guests').value) ? 'Inga platser' : 'Ej ledig';
+        const why = slot.bookable ? (slot.readyTime ? 'Klart ' + slot.readyTime : slot.remaining + ' pizzor kvar') : data.day.date === today() && slot.minute - data.limits.arrival < nowMin ? 'Passerad' : slot.remaining < Number($('ph-count').value) ? 'Fullt' : phMode === 'here' && slot.seats < Number($('ph-guests').value) ? 'Inga platser' : 'Ej ledig';
         b.append(el('strong', slot.time), el('span', why, 'ph-left'));
         if (phMode === 'here' && slot.seats !== null) b.append(el('span', slot.seats + ' platser', 'ph-seats'));
         if (here.length) b.append(el('span', here.length + (here.length === 1 ? ' bokning' : ' bokningar') + ' · ' + pizzas + ' st', 'ph-booked'));
@@ -527,7 +528,7 @@
       root.append(grid);
     }
     const count = Number($('ph-count').value), guests = Number($('ph-guests').value);
-    $('ph-selected').textContent = phSlot ? short(data.day.date) + ' kl. ' + phSlot.time + ' · ' + count + (count === 1 ? ' pizza' : ' pizzor') + ' · ' + (phMode === 'here' ? 'äta här, ' + guests + ' gäster' : 'ta med') + '. Kom ' + time(phSlot.minute - data.limits.arrival) + '.' : 'Välj en tid i listan.';
+    $('ph-selected').textContent = phSlot ? short(data.day.date) + ' kl. ' + phSlot.time + ' · ' + count + (count === 1 ? ' pizza' : ' pizzor') + ' · ' + (phMode === 'here' ? 'äta här, ' + guests + ' gäster' : 'ta med') + (phSlot.readyTime ? '. Börjar baka ' + phSlot.time + ', klart ' + phSlot.readyTime + '. Kom senast ' + phSlot.arrival + '.' : '. Kom ' + time(phSlot.minute - data.limits.arrival) + '.') : 'Välj en tid i listan.';
     $('ph-selected').classList.toggle('chosen', !!phSlot);
     $('ph-submit').disabled = !phSlot || busy;
   }
@@ -792,8 +793,8 @@
   }
 
   // ---------- Inställningar ----------
-  const cfgFields = ['pizzaMin', 'slotCap', 'slotMin', 'hourCap', 'seats', 'sittingMin', 'arrivalMin', 'horizonDays', 'maxCount', 'maxGuests', 'avgPizzaPrice', 'wasteCost'];
-  const cfgColumns = { pizzaMin: 'pizza_min', slotCap: 'slot_cap', slotMin: 'slot_min', hourCap: 'hour_cap', seats: 'seats', sittingMin: 'sitting_min', arrivalMin: 'arrival_min', horizonDays: 'horizon_days', maxCount: 'max_count', maxGuests: 'max_guests', avgPizzaPrice: 'avg_pizza_price', wasteCost: 'waste_cost' };
+  const cfgFields = ['bookingGapMin', 'pizzaMin', 'slotCap', 'slotMin', 'hourCap', 'seats', 'sittingMin', 'arrivalMin', 'horizonDays', 'maxCount', 'maxGuests', 'avgPizzaPrice', 'wasteCost'];
+  const cfgColumns = { bookingGapMin: 'booking_gap_min', pizzaMin: 'pizza_min', slotCap: 'slot_cap', slotMin: 'slot_min', hourCap: 'hour_cap', seats: 'seats', sittingMin: 'sitting_min', arrivalMin: 'arrival_min', horizonDays: 'horizon_days', maxCount: 'max_count', maxGuests: 'max_guests', avgPizzaPrice: 'avg_pizza_price', wasteCost: 'waste_cost' };
   async function loadConfig() { const result = await adminCall('config'); if (result) { config = result; renderConfig(); } }
   function renderConfig() {
     cfgFields.forEach(f => { $('cfg-' + f).value = config[cfgColumns[f]] ?? 0; });
@@ -843,7 +844,7 @@
       figure('Omsättning ex moms', w?.computed ? krw(w.revenueEx) : '–', w?.computed ? krw(w.perOpenDay) + ' per öppetdag' : 'Ej ifylld'),
       figure('Försäljning inkl moms', w?.computed ? krw(w.salesInkl) : '–', w?.computed ? 'Varav moms ' + krw(w.salesVat) : ''),
       figure('Kvar efter avsättningar', w?.computed ? krw(w.left) : '–', 'Budgetmarginal för veckan', w?.computed && w.left < 0 ? 'negative' : ''),
-      figure('Veckans plus/minus', w?.computed ? krw(w.plusMinus) : '–', 'Med faktiskt utfall där det finns', w?.computed && w.plusMinus < 0 ? 'negative' : ''),
+      figure('Veckans plus/minus', w?.computed ? krw(w.change) : '–', w?.computed ? 'Resultat utan buffert ' + krw(w.result) : 'Med faktiskt utfall där det finns', w?.computed && w.change < 0 ? 'negative' : ''),
       figure('Saldo efter veckan', w ? krw(w.balanceOut) : krw(lastBalance()), 'Ingående ' + (w ? krw(w.balanceIn) : krw(lastBalance()))),
       figure('Fritt saldo', w ? krw(w.free) : '–', 'Efter pengar kvar i kostnadspotter'),
       figure('Varuinköp av omsättning', w?.goodsPct === null || w?.goodsPct === undefined ? '–' : w.goodsPct.toLocaleString('sv-SE') + ' %', 'Budget ' + Math.round(s.pct.goods * 1000) / 10 + ' %'),
@@ -856,11 +857,14 @@
     $('bud-card').value = fmtInput(w?.input.cardAmount); $('bud-cardcount').value = fmtInput(w?.input.cardCount); $('bud-tips').value = fmtInput(w?.input.tips);
     $('bud-kind').value = w?.kind || 'actual'; $('bud-note').value = w?.note || '';
     $('bud-sources').textContent = (fx?.connected ? 'Fortnox är kopplat' + (fx.syncedAt ? ', senast hämtat ' + new Date(fx.syncedAt).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' }) : '') + '. Leverantörsfakturor visas som förslag under Faktiskt använt. Caspeco är inte kopplat ännu, så omsättningen fyller du i här.' : 'Fortnox och Caspeco är inte kopplade ännu. Tills dess fyller du i siffrorna här.') + (w?.received ? ' Mottagna leveranser i admin den här veckan: ' + krd(w.received) + ' ex moms.' : '');
+    // Pengarna som kommer in en vecka används veckan efter.
+    const next = addDays(budWeek, 7);
+    $('bud-flow').textContent = 'Pengar in vecka ' + weekNo(budWeek) + ' · används vecka ' + weekNo(next) + ' (' + weekLabel(next).split(' · ')[1] + '). Det du handlar vecka ' + weekNo(next) + ' fyller du i här, under vecka ' + weekNo(budWeek) + '.';
     // Tabell
     const table = $('bud-table'); table.replaceChildren();
     const vm = budVatMode() === 'ex' ? ' (ex moms)' : ' (inkl moms)';
     $('bud-vatmode').value = budVatMode();
-    const head = el('tr'); ['Post', 'Beräknas på', 'Sätt undan' + vm, 'Från förra veckan', 'Att använda' + vm, 'Faktiskt använt' + vm, 'Till nästa vecka', 'Status'].forEach(h => head.append(el('th', h)));
+    const head = el('tr'); ['Post', 'Beräknas på', 'Sätt undan' + vm, 'Från förra veckan', 'Att använda' + vm, 'Faktiskt använt v. ' + weekNo(addDays(budWeek, 7)) + vm, 'Till nästa vecka', 'Status'].forEach(h => head.append(el('th', h)));
     table.append(el('thead')); table.tHead.append(head);
     const body = el('tbody');
     const posts = w?.computed ? w.posts : [...['goods', 'fuel', 'staff', 'other'].map((k, i) => ({ key: k, name: ['Varuinköp', 'Drivmedel', 'Personal, total kostnad', 'Övrig löpande drift'][i] })), ...budget.fixed.map(f => ({ key: f.key, name: f.name })), { key: 'card', name: 'Kortavgift, uppskattad' }];
@@ -1029,7 +1033,7 @@
       + '<tr><td>Buffert</td><td class="n">' + k(w.buffer) + '</td></tr>'
       + (w.tips ? '<tr><td>Dricks (betalas ut till personalen)</td><td class="n">' + k(w.tips) + '</td></tr>' : '')
       + '<tr class="big"><td>Summa</td><td class="n">' + k((w.vatReserve || 0) + (w.buffer || 0) + (w.tips || 0)) + '</td></tr></table>'
-      + '<h2>Saldo</h2><table><tr><td>Ingående saldo</td><td class="n">' + k(w.balanceIn) + '</td></tr><tr><td>Veckans plus/minus</td><td class="n' + (w.plusMinus < 0 ? ' neg' : '') + '">' + k(w.plusMinus) + '</td></tr><tr class="big"><td>Saldo efter veckan</td><td class="n">' + k(w.balanceOut) + '</td></tr></table>'
+      + '<h2>Saldo</h2><table><tr><td>Ingående saldo</td><td class="n">' + k(w.balanceIn) + '</td></tr><tr><td>Veckans resultat (bufferten räknas som sparande)</td><td class="n' + (w.result < 0 ? ' neg' : '') + '">' + k(w.result) + '</td></tr><tr><td>Veckans plus/minus efter buffert</td><td class="n' + (w.change < 0 ? ' neg' : '') + '">' + k(w.change) + '</td></tr><tr class="big"><td>Saldo efter veckan</td><td class="n">' + k(w.balanceOut) + '</td></tr></table>'
       + '<p class="foot">Att använda = veckans budget för posten plus det som blev över förra veckan. Kvar förs vidare till nästa vecka. Siffrorna kommer från veckobudgeten i admin' + (w.note ? '. Anteckning: ' + esc(w.note) : '') + '.</p>';
     printDoc(title, body, css);
   }
@@ -1053,8 +1057,8 @@
     const mode = budVatMode(), k = n => esc(krw(n)), sum = f => done.reduce((t, w) => t + (f(w) || 0), 0);
     let body = '<h1>' + esc(title) + '</h1><p class="meta">Albert NO.485 · utskriven ' + esc(readable(today())) + ' · ' + done.length + (done.length === 1 ? ' vecka' : ' veckor') + ' (vecka räknas till den månad där torsdagen ligger) · kostnader ' + (mode === 'ex' ? 'exklusive' : 'inklusive') + ' moms</p>';
     if (!done.length) { printDoc(title, body + '<p>Det finns inga ifyllda veckor för den här månaden.</p>', sheetCss); return; }
-    const revEx = sum(w => w.revenueEx), plus = sum(w => w.plusMinus), first = done[0], last = done[done.length - 1];
-    body += '<div class="sum"><div><span>Omsättning ex moms</span><strong>' + k(revEx) + '</strong></div><div><span>Månadens plus/minus</span><strong' + (plus < 0 ? ' class="neg"' : '') + '>' + k(plus) + '</strong></div>'
+    const revEx = sum(w => w.revenueEx), plus = sum(w => w.change), result = sum(w => w.result), first = done[0], last = done[done.length - 1];
+    body += '<div class="sum"><div><span>Omsättning ex moms</span><strong>' + k(revEx) + '</strong></div><div><span>Månadens resultat</span><strong' + (result < 0 ? ' class="neg"' : '') + '>' + k(result) + '</strong><small>Bufferten räknas som sparande</small></div>'
       + '<div><span>Saldo vid månadens slut</span><strong' + (last.balanceOut < 0 ? ' class="neg"' : '') + '>' + k(last.balanceOut) + '</strong></div><div><span>Snitt per vecka</span><strong>' + k(revEx / done.length) + '</strong></div></div>';
     // Försäljning
     body += '<h2>Försäljning</h2><table><tr><th>Post</th><th class="n">Belopp</th></tr>'
@@ -1081,14 +1085,16 @@
     // Avsättningar och saldo
     body += '<h2>Avsättningar och saldo</h2><table><tr><th>Post</th><th class="n">Belopp</th></tr>'
       + '<tr><td>Momsreserv (betalas till Skatteverket)</td><td class="n">' + k(sum(w => w.vatReserve)) + '</td></tr>'
-      + '<tr><td>Buffert</td><td class="n">' + k(sum(w => w.buffer)) + '</td></tr>'
+      + '<tr class="big"><td>Månadens resultat (bufferten räknas som sparande)</td><td class="n' + (result < 0 ? ' neg' : '') + '">' + k(result) + '</td></tr>'
+      + '<tr><td>Satt av till bufferten</td><td class="n">' + k(sum(w => w.buffer)) + '</td></tr>'
+      + '<tr><td>Uttaget ur bufferten</td><td class="n">' + k(sum(w => w.bufferUsed)) + '</td></tr>'
       + '<tr><td>Ingående saldo (första veckan)</td><td class="n">' + k(first.balanceIn) + '</td></tr>'
-      + '<tr><td>Månadens plus/minus</td><td class="n' + (plus < 0 ? ' neg' : '') + '">' + k(plus) + '</td></tr>'
+      + '<tr><td>Månadens plus/minus efter buffert</td><td class="n' + (plus < 0 ? ' neg' : '') + '">' + k(plus) + '</td></tr>'
       + '<tr class="big"><td>Saldo vid månadens slut</td><td class="n">' + k(last.balanceOut) + '</td></tr>'
       + '<tr><td>Fritt saldo (efter pengar kvar i kostnadspotter)</td><td class="n">' + k(last.free) + '</td></tr></table>';
     // Vecka för vecka
-    body += '<h2>Vecka för vecka</h2><table><tr><th>Vecka</th><th class="n">Omsättning ex moms</th><th class="n">Kvar efter avsättn.</th><th class="n">Plus/minus</th><th class="n">Saldo efter</th></tr>'
-      + weeks.map(w => '<tr><td>' + esc(weekLabel(w.weekStart)) + (w.computed ? '' : ' <span style="color:#6e6e6e">(ej ifylld)</span>') + '</td><td class="n">' + (w.computed ? k(w.revenueEx) : '–') + '</td><td class="n' + (w.left < 0 ? ' neg' : '') + '">' + (w.computed ? k(w.left) : '–') + '</td><td class="n' + (w.plusMinus < 0 ? ' neg' : '') + '">' + (w.computed ? k(w.plusMinus) : '–') + '</td><td class="n">' + k(w.balanceOut) + '</td></tr>').join('') + '</table>';
+    body += '<h2>Vecka för vecka</h2><table><tr><th>Vecka</th><th class="n">Omsättning ex moms</th><th class="n">Kvar efter avsättn.</th><th class="n">Resultat</th><th class="n">Plus/minus</th><th class="n">Saldo efter</th></tr>'
+      + weeks.map(w => '<tr><td>' + esc(weekLabel(w.weekStart)) + (w.computed ? '' : ' <span style="color:#6e6e6e">(ej ifylld)</span>') + '</td><td class="n">' + (w.computed ? k(w.revenueEx) : '–') + '</td><td class="n' + (w.left < 0 ? ' neg' : '') + '">' + (w.computed ? k(w.left) : '–') + '</td><td class="n' + (w.result < 0 ? ' neg' : '') + '">' + (w.computed ? k(w.result) : '–') + '</td><td class="n' + (w.change < 0 ? ' neg' : '') + '">' + (w.computed ? k(w.change) : '–') + '</td><td class="n">' + k(w.balanceOut) + '</td></tr>').join('') + '</table>';
     const notes = weeks.filter(w => w.note).map(w => 'Vecka ' + weekNo(w.weekStart) + ': ' + w.note);
     if (notes.length) body += '<h2>Anteckningar</h2><p>' + notes.map(esc).join('<br>') + '</p>';
     body += '<p class="foot">Siffrorna kommer från veckobudgeten i admin. Exempelveckor räknas inte med.</p>';
@@ -1103,7 +1109,7 @@
     if (!budget.weeks.length) { const tr = el('tr'), td = el('td', 'Inga veckor sparade ännu.'); td.colSpan = 9; tr.append(td); body.append(tr); }
     budget.weeks.forEach(w => {
       const tr = el('tr'); tr.className = 'clickable-row' + (w.weekStart === budWeek ? ' selected' : '');
-      tr.append(el('th', weekLabel(w.weekStart)), el('td', w.kind === 'example' ? 'Exempel' : 'Faktisk'), el('td', w.computed ? krd(w.revenueEx) : '–'), el('td', w.computed ? krd(w.salesInkl) : '–'), el('td', w.computed ? krd(w.left) : '–'), el('td', w.computed ? krd(w.plusMinus) : '–'), el('td', krd(w.balanceOut)), el('td', krd(w.free)), el('td', w.status));
+      tr.append(el('th', weekLabel(w.weekStart)), el('td', w.kind === 'example' ? 'Exempel' : 'Faktisk'), el('td', w.computed ? krd(w.revenueEx) : '–'), el('td', w.computed ? krd(w.salesInkl) : '–'), el('td', w.computed ? krd(w.left) : '–'), el('td', w.computed ? krd(w.change) : '–'), el('td', krd(w.balanceOut)), el('td', krd(w.free)), el('td', w.status));
       tr.addEventListener('click', () => { budWeek = w.weekStart; renderBudget(); window.scrollTo(0, 0); });
       body.append(tr);
     });
@@ -1306,7 +1312,7 @@
   $('bud-export').addEventListener('click', () => {
     if (!budget) return;
     downloadCsv('albert-veckobudget.csv', [['Vecka', 'Måndag', 'Typ', 'Omsättning ex moms', 'Moms', 'Försäljning inkl moms', 'Summa avsättningar', 'Kvar efter avsättningar', 'Plus/minus', 'Saldo', 'Fritt saldo', 'Status'],
-      ...budget.weeks.map(w => [w.week, w.weekStart, w.kind === 'example' ? 'Exempel' : 'Faktisk', w.revenueEx ?? '', w.salesVat ?? '', w.salesInkl ?? '', w.reserve ?? '', w.left ?? '', w.plusMinus ?? '', w.balanceOut, w.free, w.status].map(v => typeof v === 'number' ? String(v).replace('.', ',') : v))]);
+      ...budget.weeks.map(w => [w.week, w.weekStart, w.kind === 'example' ? 'Exempel' : 'Faktisk', w.revenueEx ?? '', w.salesVat ?? '', w.salesInkl ?? '', w.reserve ?? '', w.left ?? '', w.change ?? '', w.balanceOut, w.free, w.status].map(v => typeof v === 'number' ? String(v).replace('.', ',') : v))]);
   });
 
 

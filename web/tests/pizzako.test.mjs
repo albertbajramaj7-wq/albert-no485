@@ -6,7 +6,7 @@ import { setup, sql, bookingBody } from './helpers.mjs';
 let t, owner;
 before(async () => {
   t = setup();
-  sql(t.db, 'update settings set slot_min = 8, slot_cap = 4, sit_after_close = true, pizza_min = 2, pizza_sec = 120 where id = 1');
+  sql(t.db, 'update settings set slot_min = 8, slot_cap = 4, sit_after_close = true, pizza_min = 2, pizza_sec = 120, booking_gap_min = 5 where id = 1');
   t.auth.addUser('albert@albertno485.com', 'hemligt-losen-1', 'Albert');
   owner = t.auth.tokenFor('albert@albertno485.com');
   await t.call('GET', '/api/admin/day', undefined, { token: owner });
@@ -34,30 +34,38 @@ test('drop-in läggs efter pizzorna som redan ligger i kön', async () => {
   assert.equal((await suggest(1)).time, '17:43');
 });
 
-test('bokning på hemsidan: kön före färdigtiden avgör hur många som ryms', async () => {
-  // Färdigtid 17:49: kön är upptagen till 17:41 → 8 minuter = 4 pizzor
+test('bokning på hemsidan: vi börjar baka vid vald tid, med andrum efter kön', async () => {
+  // Kön är upptagen till 17:41 (drop-in). Med 5 min andrum börjar bokningen 17:46, 4 × 2 min → klart 17:54.
   t.clock.now = D + 'T10:00:00+02:00';
-  assert.equal((await slot('17:49')).remaining, 4);
-  const b = await t.call('POST', '/api/bookings', bookingBody({ time: '17:49', count: 5, mode: 'away', guests: 0 }), { headers: { 'Idempotency-Key': crypto.randomUUID() } });
-  assert.equal(b.status, 409);
-  const ok = await t.call('POST', '/api/bookings', bookingBody({ time: '17:49', count: 4, mode: 'away', guests: 0 }), { headers: { 'Idempotency-Key': crypto.randomUUID() } });
+  const s1 = await slot('17:46', 4);
+  assert.ok(s1 && s1.bookable, 'starttid 17:46');
+  assert.equal(s1.readyTime, '17:54');
+  assert.equal(s1.arrival, '17:38');                 // första pizzan 17:48, på plats 10 min före
+  const ok = await t.call('POST', '/api/bookings', bookingBody({ time: '17:46', count: 4, mode: 'away', guests: 0 }), { headers: { 'Idempotency-Key': crypto.randomUUID() } });
   assert.equal(ok.status, 201, JSON.stringify(ok.body));
+  assert.deepEqual([ok.body.time, ok.body.readyTime, ok.body.arrival], ['17:46', '17:54', '17:38']);
+  // Ingen spärr på 8 pizzor längre (100 som skydd)
+  assert.equal((await t.call('GET', `/api/availability?date=${D}&count=40&mode=away&guests=0`)).status, 200);
+  assert.equal((await t.call('GET', `/api/availability?date=${D}&count=101&mode=away&guests=0`)).status, 400);
 });
 
 test('drop-in får tid efter en bokning som ligger i vägen', async () => {
   t.clock.now = D + 'T10:00:00+02:00';
-  // Bokning 18:05 med 4 pizzor → kön 17:57–18:05
+  // Bokning: börja baka 18:05, 4 pizzor → kön 18:05–18:13 (förra bokningen klar 17:54 + 5 min andrum)
   const b = await t.call('POST', '/api/bookings', bookingBody({ time: '18:05', count: 4, mode: 'away', guests: 0 }), { headers: { 'Idempotency-Key': crypto.randomUUID() } });
   assert.equal(b.status, 201, JSON.stringify(b.body));
+  assert.equal(b.body.readyTime, '18:13');
   t.clock.now = D + 'T17:50:00+02:00';
-  assert.equal((await suggest(3)).time, '17:56');   // 17:50–17:56 ryms före bokningen
-  assert.equal((await suggest(4)).time, '18:13');   // 8 min ryms inte → direkt efter bokningen
+  assert.equal((await suggest(3)).time, '18:00');   // efter bokningen 17:46–17:54, ryms före 18:05
+  assert.equal((await suggest(6)).time, '18:25');   // 12 min ryms inte före 18:05 → direkt efter bokningen
 });
 
 test('i dag räknas bara tid från och med nu', async () => {
   t.clock.now = D + 'T18:20:00+02:00';
-  // 18:29 som färdigtid, ankomst 18:24 > nu. Från 18:20 till 18:29 = 9 min → 4 pizzor
-  assert.equal((await slot('18:29')).remaining, 4);
+  // Kunden måste hinna fram: tidigaste start är 18:28 (på plats 18:20, första pizzan 18:30)
+  const slots = (await t.call('GET', `/api/availability?date=${D}&count=4&mode=away&guests=0`)).body.slots;
+  assert.ok(!slots.some(x => x.bookable && x.minute < 18 * 60 + 28));
+  assert.ok(slots.some(x => x.time === '18:28' && x.bookable), JSON.stringify(slots.filter(x => x.time > '18:00' && x.time < '18:40')));
 });
 
 test('inställningen 0 går tillbaka till tidsluckor', async () => {
@@ -86,21 +94,30 @@ async function cfg() {
     dinnerFirst: c.dinner_first, dinnerLast: c.dinner_last, avgPizzaPrice: c.avg_pizza_price, wasteCost: c.waste_cost };
 }
 
-test('bokning: kunden får tiden när sista pizzan är klar, flyttas fram om kön är upptagen', async () => {
+test('bokning: tiden är när vi börjar baka, nästa bokning får 5 min andrum (ställbart)', async () => {
   const day = '2026-11-04'; // onsdag, vintertid
-  sql(t.db, 'update settings set pizza_min = 3, pizza_sec = 150, arrival_min = 10 where id = 1');
+  sql(t.db, 'update settings set pizza_min = 3, pizza_sec = 150, arrival_min = 10, booking_gap_min = 5 where id = 1');
   t.clock.now = '2026-11-01T10:00:00+01:00';
   const slots = async n => (await t.call('GET', `/api/availability?date=${day}&count=${n}&mode=away&guests=0`)).body.slots;
-  // Ledig kö: samma tider som förut, t.ex. 18:13
   assert.ok((await slots(4)).some(s => s.time === '18:13' && s.bookable));
   const a = await t.call('POST', '/api/bookings', bookingBody({ date: day, time: '18:13', count: 4, mode: 'away', guests: 0 }), { headers: { 'Idempotency-Key': crypto.randomUUID() } });
-  assert.equal(a.status, 201, JSON.stringify(a.body));        // kön 18:03–18:13
-  assert.equal(a.body.arrival, '18:03');                       // kom 10 min före
-  // Nästa kund vill också ha 4 pizzor runt 18:13 → får 18:23 (4 × 2,5 min efter förra)
+  assert.equal(a.status, 201, JSON.stringify(a.body));
+  assert.equal(a.body.readyTime, '18:23');                    // 4 × 2,5 min = 10 min
+  assert.equal(a.body.arrival, '18:06');                      // första pizzan 18:16, på plats 10 min före
+  // Nästa kund vill också börja 18:13 → får 18:28 (klar 18:23 + 5 min andrum)
   const s2 = await slots(4);
   assert.ok(!s2.some(s => s.time === '18:13' && s.bookable));
-  assert.ok(s2.some(s => s.time === '18:23' && s.bookable), JSON.stringify(s2.filter(s => s.time > '18:00' && s.time < '18:40')));
+  assert.ok(s2.some(s => s.time === '18:28' && s.bookable), JSON.stringify(s2.filter(s => s.time > '18:00' && s.time < '18:40')));
+  // Andrum 0 → så tätt som möjligt: 18:23
+  sql(t.db, 'update settings set booking_gap_min = 0 where id = 1');
+  assert.ok((await slots(4)).some(s => s.time === '18:23' && s.bookable));
   const b = await t.call('POST', '/api/bookings', bookingBody({ date: day, time: '18:23', count: 4, mode: 'away', guests: 0 }), { headers: { 'Idempotency-Key': crypto.randomUUID() } });
   assert.equal(b.status, 201, JSON.stringify(b.body));
-  sql(t.db, 'update settings set pizza_min = 2, pizza_sec = 120 where id = 1');
+  // Samma bokning igen med samma nyckel ger samma bekräftelse
+  const key = crypto.randomUUID(), body = bookingBody({ date: day, time: '18:45', count: 2, mode: 'away', guests: 0 });
+  const c1 = await t.call('POST', '/api/bookings', body, { headers: { 'Idempotency-Key': key } });
+  const c2 = await t.call('POST', '/api/bookings', body, { headers: { 'Idempotency-Key': key } });
+  assert.equal(c1.status, 201, JSON.stringify(c1.body)); assert.equal(c2.body.id, c1.body.id);
+  sql(t.db, 'update settings set pizza_min = 2, pizza_sec = 120, booking_gap_min = 5 where id = 1');
 });
+

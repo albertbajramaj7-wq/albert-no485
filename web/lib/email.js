@@ -28,9 +28,12 @@ function stockholm(now) {
 
 export function confirmationEmail(booking, timing, from, replyTo = null) {
   const date = new Intl.DateTimeFormat('sv-SE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(booking.date + 'T12:00:00Z'));
-  const arrival = booking.ready_min - timing.arrival;
+  // Löpande kö: kunden valde när vi börjar baka och ska vara på plats före första pizzan.
+  const sec = timing.pizzaSec || null;
+  const start = sec ? Math.floor((booking.ready_min * 60 - booking.count * sec) / 60) : null;
+  const arrival = sec ? Math.ceil((start * 60 + sec) / 60) - timing.arrival : booking.ready_min - timing.arrival;
   const details = [
-    ['Datum', date], ['Pizzorna är färdiga', time(booking.ready_min)], ['Kom senast', time(arrival)], ['Antal pizzor', booking.count],
+    ['Datum', date], ...(sec ? [['Vi börjar baka', time(start)]] : []), ['Pizzorna är färdiga', time(booking.ready_min)], ['Kom senast', time(arrival)], ['Antal pizzor', booking.count],
     ['Äta här eller ta med', booking.mode === 'here' ? 'Äta här · ' + booking.guests + ' gäster' : 'Ta med'],
     ...(booking.mode === 'here' ? [['Sittning', time(arrival) + '–' + time(arrival + timing.sitting) + ' (' + timing.sitting + ' minuter)']] : []),
   ];

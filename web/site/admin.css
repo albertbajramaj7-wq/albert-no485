@@ -751,3 +751,4 @@
 .admin-app .budget-oneoffs h3{font:600 15px/1.3 var(--at-sans);margin:0 0 4px}
 .admin-app .oneoff-form{grid-template-columns:2fr 1fr 0.8fr auto}
 .admin-app .budget-table tr.budget-oneoff th{font-style:italic}
+.admin-app .budget-flow{margin:-4px 0 14px;font-size:14px;color:var(--at-grey)}
