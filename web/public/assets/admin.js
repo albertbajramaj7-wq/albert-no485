@@ -490,7 +490,7 @@
   }
   async function loadPhone() {
     if (!data) return;
-    phFill($('ph-count'), data.limits.maxCount, ['pizza', 'pizzor'], 2);
+    phFill($('ph-count'), phAvail?.queue ? Math.max(40, data.limits.maxCount) : data.limits.maxCount, ['pizza', 'pizzor'], 2);
     phFill($('ph-guests'), Math.min(data.limits.maxGuests, 40), ['gäst', 'gäster'], 2);
     $('ph-guests-wrap').hidden = phMode === 'away';
     document.querySelectorAll('[data-ph-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.phMode === phMode)));
@@ -514,11 +514,11 @@
       root.append(el('h3', title, 'ph-group'));
       const grid = el('div', undefined, 'ph-grid');
       rows.forEach(slot => {
-        const here = live.filter(b => b.ready_min === slot.minute), pizzas = here.reduce((n, b) => n + b.count, 0);
+        const here = live.filter(b => b.ready_min === (slot.ready ?? slot.minute)), pizzas = here.reduce((n, b) => n + b.count, 0);
         const b = el('button', undefined, 'ph-slot' + (slot.bookable ? '' : ' full')); b.type = 'button'; b.disabled = !slot.bookable;
         b.setAttribute('aria-pressed', String(phSlot?.time === slot.time));
         const nowMin = (() => { const p = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':'); return Number(p[0]) * 60 + Number(p[1]); })();
-        const why = slot.bookable ? slot.remaining + ' pizzor kvar' : data.day.date === today() && slot.minute - data.limits.arrival < nowMin ? 'Passerad' : slot.remaining < Number($('ph-count').value) ? 'Fullt' : phMode === 'here' && slot.seats < Number($('ph-guests').value) ? 'Inga platser' : 'Ej ledig';
+        const why = slot.bookable ? (slot.readyTime ? 'Klart ' + slot.readyTime : slot.remaining + ' pizzor kvar') : data.day.date === today() && slot.minute - data.limits.arrival < nowMin ? 'Passerad' : slot.remaining < Number($('ph-count').value) ? 'Fullt' : phMode === 'here' && slot.seats < Number($('ph-guests').value) ? 'Inga platser' : 'Ej ledig';
         b.append(el('strong', slot.time), el('span', why, 'ph-left'));
         if (phMode === 'here' && slot.seats !== null) b.append(el('span', slot.seats + ' platser', 'ph-seats'));
         if (here.length) b.append(el('span', here.length + (here.length === 1 ? ' bokning' : ' bokningar') + ' · ' + pizzas + ' st', 'ph-booked'));
@@ -528,7 +528,7 @@
       root.append(grid);
     }
     const count = Number($('ph-count').value), guests = Number($('ph-guests').value);
-    $('ph-selected').textContent = phSlot ? short(data.day.date) + ' kl. ' + phSlot.time + ' · ' + count + (count === 1 ? ' pizza' : ' pizzor') + ' · ' + (phMode === 'here' ? 'äta här, ' + guests + ' gäster' : 'ta med') + '. Kom ' + time(phSlot.minute - data.limits.arrival) + '.' : 'Välj en tid i listan.';
+    $('ph-selected').textContent = phSlot ? short(data.day.date) + ' kl. ' + phSlot.time + ' · ' + count + (count === 1 ? ' pizza' : ' pizzor') + ' · ' + (phMode === 'here' ? 'äta här, ' + guests + ' gäster' : 'ta med') + (phSlot.readyTime ? '. Börjar baka ' + phSlot.time + ', klart ' + phSlot.readyTime + '. Kom senast ' + phSlot.arrival + '.' : '. Kom ' + time(phSlot.minute - data.limits.arrival) + '.') : 'Välj en tid i listan.';
     $('ph-selected').classList.toggle('chosen', !!phSlot);
     $('ph-submit').disabled = !phSlot || busy;
   }
@@ -793,8 +793,8 @@
   }
 
   // ---------- Inställningar ----------
-  const cfgFields = ['pizzaMin', 'slotCap', 'slotMin', 'hourCap', 'seats', 'sittingMin', 'arrivalMin', 'horizonDays', 'maxCount', 'maxGuests', 'avgPizzaPrice', 'wasteCost'];
-  const cfgColumns = { pizzaMin: 'pizza_min', slotCap: 'slot_cap', slotMin: 'slot_min', hourCap: 'hour_cap', seats: 'seats', sittingMin: 'sitting_min', arrivalMin: 'arrival_min', horizonDays: 'horizon_days', maxCount: 'max_count', maxGuests: 'max_guests', avgPizzaPrice: 'avg_pizza_price', wasteCost: 'waste_cost' };
+  const cfgFields = ['bookingGapMin', 'pizzaMin', 'slotCap', 'slotMin', 'hourCap', 'seats', 'sittingMin', 'arrivalMin', 'horizonDays', 'maxCount', 'maxGuests', 'avgPizzaPrice', 'wasteCost'];
+  const cfgColumns = { bookingGapMin: 'booking_gap_min', pizzaMin: 'pizza_min', slotCap: 'slot_cap', slotMin: 'slot_min', hourCap: 'hour_cap', seats: 'seats', sittingMin: 'sitting_min', arrivalMin: 'arrival_min', horizonDays: 'horizon_days', maxCount: 'max_count', maxGuests: 'max_guests', avgPizzaPrice: 'avg_pizza_price', wasteCost: 'waste_cost' };
   async function loadConfig() { const result = await adminCall('config'); if (result) { config = result; renderConfig(); } }
   function renderConfig() {
     cfgFields.forEach(f => { $('cfg-' + f).value = config[cfgColumns[f]] ?? 0; });

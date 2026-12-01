@@ -331,7 +331,8 @@
               <div><label for="cfg-hourCap">Pizzor per timme</label><input id="cfg-hourCap" type="number" min="1" max="500" required></div>
               <div><label for="cfg-seats">Sittplatser</label><input id="cfg-seats" type="number" min="0" max="500" required></div>
               <div><label for="cfg-sittingMin">Sittning (minuter)</label><input id="cfg-sittingMin" type="number" min="15" max="240" required></div>
-              <div><label for="cfg-arrivalMin">Ankomst före färdigtid (minuter)</label><input id="cfg-arrivalMin" type="number" min="0" max="60" required></div>
+              <div><label for="cfg-arrivalMin">Ankomst (minuter)</label><input id="cfg-arrivalMin" type="number" min="0" max="60" required><small class="field-help">Med löpande kö: så här många minuter före första pizzan ska kunden vara på plats. Annars före färdigtiden.</small></div>
+              <div><label for="cfg-bookingGapMin">Andrum mellan bokningar (minuter)</label><input id="cfg-bookingGapMin" type="number" min="0" max="60" required><small class="field-help">Tid mellan att en bokning är klar och nästa börjar. 0 = så tätt som möjligt. Gäller inte drop-in.</small></div>
               <div><label for="cfg-horizonDays">Boka dagar framåt</label><input id="cfg-horizonDays" type="number" min="1" max="365" required></div>
               <div><label for="cfg-maxCount">Flest pizzor per bokning</label><input id="cfg-maxCount" type="number" min="1" max="50" required></div>
               <div><label for="cfg-maxGuests">Flest gäster per bokning</label><input id="cfg-maxGuests" type="number" min="1" max="500" required></div>
