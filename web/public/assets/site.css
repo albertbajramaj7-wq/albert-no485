@@ -119,3 +119,5 @@ footer{overflow:hidden}
 .giveaway-name{font-size:15px;word-break:break-all}
 .giveaway-note{font-size:11px;line-height:1.8;color:#5b5f52;margin:26px 0 0;max-width:520px}
 @media(max-width:860px){.giveaway-grid{grid-template-columns:1fr;gap:44px}.giveaway-intro .page-title{font-size:clamp(46px,13vw,72px)}}
+
+.dish-name{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap}.dish-tags{display:inline-flex;gap:6px;flex-wrap:wrap}.dish-tag{font-size:9px;line-height:1;letter-spacing:1.3px;text-transform:uppercase;padding:5px 9px;border:1px solid var(--brown-soft);border-radius:999px;color:var(--brown-soft);white-space:nowrap}.dish-tag.is-new{background:var(--brown-soft);color:var(--cream)}
