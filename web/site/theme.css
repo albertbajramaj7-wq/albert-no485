@@ -1,0 +1,96 @@
+/* Albert NO.485: ljus, luftig stil inspirerad av restaurantsignum.com.
+   Teckensnitt: Lora (SIL Open Font License 1.1), självhostat och nedskuret till latinska tecken.
+   Hela den här filen kan tas bort (och raden i build_pages.py) för att gå tillbaka till den tidigare stilen. */
+@font-face{font-family:'Lora';src:url('/assets/lora.woff') format('woff');font-weight:400 700;font-style:normal;font-display:swap}
+@font-face{font-family:'Lora';src:url('/assets/lora-italic.woff') format('woff');font-weight:400 700;font-style:italic;font-display:swap}
+
+:root{--cream:#f6efe7;--sand:#eee3d6;--ink:#38342e;--orange:#8c5f48;--muted:#7d7469;--soft:#5b544a;--line:#38342e26;--serif:'Lora',Georgia,'Times New Roman',serif}
+body{font-family:var(--serif);font-size:17px;letter-spacing:.2px}
+input,select,textarea,button{font-family:inherit}
+p{line-height:1.8}
+
+/* Etiketter och småtext: lugna, inga versaler */
+.small{font-size:14px;letter-spacing:.3px;text-transform:none;font-weight:400;color:var(--muted)}
+.hero .small,.hero-foot{color:inherit}
+.accent{color:var(--orange)}
+
+/* Knappar blir understrukna textlänkar (utom i bokningsflödet, där de ska vara tydliga knappar) */
+body:not(.booking-page) .pill,header .pill,.hero .pill,.hero-actions .pill,body:not(.booking-page) .visit .pill{background:none;color:inherit;border:0;border-bottom:1px solid currentColor;border-radius:0;padding:4px 0;min-height:0;font-size:18px;font-weight:400;gap:14px;transform:none}
+body:not(.booking-page) .pill:hover,header .pill:hover,.hero .pill:hover,body:not(.booking-page) .visit .pill:hover{background:none;color:inherit;border-color:currentColor;transform:none;opacity:.65}
+.booking-page main .pill{background:var(--ink);color:var(--cream);border:1px solid var(--ink);border-radius:2px;padding:16px 26px;min-height:52px;font-size:16px;font-weight:400;transform:none}
+.booking-page main .pill:hover{background:var(--soft);border-color:var(--soft);transform:none}
+.booking-page main .pill:disabled{opacity:.4;cursor:not-allowed}
+.arrow-link{font-size:17px;font-weight:400;padding:4px 0;gap:14px}
+.arrow-link:hover{color:inherit;opacity:.65}
+
+/* Rubriker: tunn serif i vanlig versalisering */
+h1{font-size:clamp(46px,6.4vw,100px);font-weight:400;line-height:1.08;letter-spacing:-.01em;text-transform:none}
+h1 span{color:inherit;font-style:italic}
+h2.display,.page-title{font-weight:400;line-height:1.1;letter-spacing:-.01em;text-transform:none}
+h2.display{font-size:clamp(40px,5vw,72px)}
+.page-title{font-size:clamp(44px,6vw,88px)}
+.display .serif,.page-title em{font-style:italic;letter-spacing:0}
+.intro-grid h2,.avpn h2,.cert-feature h2,.page-cta h2,.chapter h2,.faq h2,.pullquote,.gallery-caption{letter-spacing:-.01em}
+.dish h3,.craft-strip h3{letter-spacing:0}
+.intro-grid h2 em{color:var(--orange)}
+
+/* Header och hero */
+.subpage .navlinks a[aria-current=page]{color:var(--orange)}
+.nav{border-bottom-color:transparent}
+.navlinks{font-size:16px;gap:34px}
+.hero:before{background:linear-gradient(0deg,rgba(28,22,16,.6),rgba(28,22,16,.12) 55%,rgba(28,22,16,.38))}
+.hero-foot{font-size:14px;letter-spacing:.3px;text-transform:none;border-top-color:#ffffff40}
+.subpage header{background:var(--cream);color:var(--ink);border-bottom:1px solid var(--line)}
+.subpage .nav{border-color:transparent}
+.subpage .logo img,footer .logo img{filter:none}
+.subpage .nav-toggle{border-color:var(--line)}
+
+/* Band och ytor: sand och kräm i stället för mörkt */
+.ticker{background:none;color:var(--ink);border-bottom:1px solid var(--line);padding:22px 0}
+.ticker-inner{font-size:15px;font-weight:400;font-style:italic;text-transform:none;letter-spacing:.3px}
+.story{background:var(--sand);color:var(--ink)}
+.story-copy p,.craft-strip p{color:var(--soft)}
+.story-copy .signature{color:var(--orange)}
+.story details,.craft-strip{border-top-color:var(--line)}
+.vertical-note{color:var(--cream);text-shadow:0 1px 10px #0009}
+.avpn{background:var(--cream);border-top:1px solid var(--line)}
+.page-cta,.cert-feature,.pullquote,.avpn-details,.booking-sidebar{background:var(--sand)}
+.avpn-details{color:var(--ink)}
+.story-page .page-intro{background:var(--cream);color:var(--ink)}
+.story-page .page-title em{color:var(--orange)}
+.chapter p,.principles p{color:var(--soft)}
+.story-page .breadcrumbs{color:var(--muted)}
+.story-page .page-lead{color:var(--soft)}
+
+/* Text och menyn */
+.dish p,.intro-bottom p,.visit .description,.avpn p,.story-copy p,.faq details p,.visit-info div,.menu-note,.allergen-box p,.page-cta p,.chapter p,.cert-feature p,.hero-bottom p{font-size:16px}
+.hero-bottom p{font-size:18px}
+.menu-tabs button,.faq summary,.visit-info div{font-size:16px}
+.price{font-size:17px}
+.dish .label{font-size:13px;letter-spacing:.3px;text-transform:none;font-style:italic;color:var(--orange)}
+.photo-label{font-size:13px;letter-spacing:.3px;text-transform:none}
+.image-caption{font-size:13px}
+.visit-info strong{font-size:14px;letter-spacing:.3px;text-transform:none;font-weight:400;color:var(--muted)}
+.dish-tag{font-size:10px}
+
+/* Sidfot: ljus, med stor kursiv hälsning */
+footer{background:var(--cream);color:var(--ink);border-top:1px solid var(--line)}
+.footer-top p{font-size:15px;color:var(--muted)}
+.footer-links div{font-size:16px}
+.footer-links .small{color:var(--muted);font-size:14px}
+.footer-word{font-size:clamp(46px,9vw,140px);font-weight:400;font-style:italic;letter-spacing:-.02em;line-height:1.1;border-bottom-color:var(--line)}
+.footer-bottom{font-size:13px;color:var(--muted);letter-spacing:.3px;text-transform:none}
+
+.mobile-book{background:var(--ink);color:var(--cream);border-color:var(--ink);font-weight:400;font-size:16px}
+
+@media(min-width:761px){
+ .section{padding:130px 0}
+ .hero{align-items:center}
+ .hero-content{text-align:center;padding-top:150px;padding-bottom:50px}
+ .hero .small{justify-content:center}
+ h1{margin:24px auto 28px;max-width:900px}
+ .hero-bottom{flex-direction:column;align-items:center;gap:32px}
+ .hero-bottom p{max-width:500px}
+ .hero-actions{justify-content:center;gap:36px}
+ .hero-foot{margin-top:70px}
+}

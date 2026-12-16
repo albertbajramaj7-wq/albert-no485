@@ -3,7 +3,7 @@ import re,html,json
 ROOT=Path(__file__).resolve().parents[1];DIST=ROOT/'public';SRC=ROOT/'site'
 home=(SRC/'home.html').read_text()
 basecss=re.search(r'<style>(.*?)</style>',home,re.S).group(1)
-(DIST/'assets/site.css').write_text(basecss+'\n'+(SRC/'pages.css').read_text())
+(DIST/'assets/site.css').write_text(basecss+'\n'+(SRC/'pages.css').read_text()+'\n'+(SRC/'theme.css').read_text())
 shared_js=(SRC/'site.js').read_text()
 (DIST/'assets/site.js').write_text(shared_js)
 (DIST/'assets').mkdir(parents=True,exist_ok=True)
